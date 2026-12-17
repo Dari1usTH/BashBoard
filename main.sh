@@ -2,6 +2,8 @@
 
 # HCB
 
+package="apt"
+
 start() {
     echo "----------------------------------------------------------------------"
     echo "Welcome to BashBoard! An interactive file and folder menu!"
@@ -58,16 +60,16 @@ files() {
     local file_path
     file_path=$(file_name)
 
-    ls -la $file_path > /dev/null 2>&1
-    local check
-    check=$?
-
-    if [ "$check" != "0" ]; then
+    if [ ! -f $file_path ]; then
         return 2
-    fi 
+    fi
 
     files_choices
     read -p "Your choice: " -r file_choice
+
+    if ! [[ "$file_choice" =~ ^[0-9]+$ ]]; then
+        return 3
+    fi
 
     if [ $file_choice -lt 0 ]; then
         echo "You cannot choose an option less than 0!"
@@ -81,7 +83,88 @@ files() {
 
     if [ $file_choice -eq 0 ]; then
         return 0
-    fi
+    elif [ $file_choice -eq 1 ]; then 
+        # checking if nano it is installed
+        nano --version > /dev/null 2>&1
+        local check=$?
+        if [ "$check" != "0" ]; then
+            echo ""
+            read -p "Command \"nano\" it is not installed. Do you want to install il? [y/n]: " answer
+            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
+                sudo $package install nano > /dev/null 2>&1
+            else
+                return 0
+            fi
+            echo ""
+        fi
+
+        nano "$file_path"
+
+        return 0
+
+    elif [ $file_choice -eq 2 ]; then 
+        # checking if micro it is installed
+        micro --version > /dev/null 2>&1
+        local check=$?
+        if [ "$check" != "0" ]; then
+            echo ""
+            read -p "Command \"micro\" it is not installed. Do you want to install il? [y/n]: " answer
+            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
+                sudo $package install micro > /dev/null 2>&1
+            else
+                return 0
+            fi
+            echo ""
+        fi
+
+        micro "$file_path"
+
+        return 0
+    
+    elif [ $file_choice -eq 3 ]; then  
+        echo ""
+        read -p "Are you shure that you want to delete file: $file_path ? [y/n]: " answer
+
+        if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
+            rm -rf $file_path
+        fi
+
+        return 0
+    
+    elif [ $file_choice -eq 4 ]; then   
+        echo ""
+        local move_path
+        read -p "Enter path you want to move the file: " move_path
+        mv "$file_path" "$move_path" > /dev/null 2>&1
+
+        return 0
+    
+    elif [ $file_choice -eq 5 ]; then
+        echo ""
+        local name
+        read -p "Enter new name: " name
+        mv "$file_path" "$name" > /dev/null 2>&1
+
+        return 0
+
+    elif [ $file_choice -eq 6 ]; then   
+        echo ""
+        local permissions
+        read -p "Enter new permissions (ex: 740) : " -r permissions
+
+        if ! [[ "$permissions" =~ ^[0-9]+$ ]]; then
+            return 3
+        fi 
+
+        chmod "$permissions" "$file_path" > /dev/null 2>&1
+
+        return 0
+
+    elif [ $file_choice -eq 7 ]; then   
+        ls -la "$file_path" | awk '{printf "User: %s\nGroup: %s\nPermissions: %s\n", $3, $4, $1 }'
+
+        return 0
+    fi 
 
     return 0
 }
@@ -90,6 +173,11 @@ files() {
 while [ 1 -eq 1 ]; do
     menu
     read -p "Your choice: " -r choice
+
+    if ! [[ "$choice" =~ ^[0-9]+$ ]]; then
+        echo "WARNING: Integer input only!"
+        continue
+    fi
 
     if [ $choice -lt 0 ]; then  
         echo "You cannot choose an option less than 0!"
@@ -102,12 +190,15 @@ while [ 1 -eq 1 ]; do
     fi
 
     if [ $choice -eq 1 ]; then
-        # calling files function
+        # files function
         files
         check=$?
 
         if [ "$check" = "2" ]; then
-            echo "File does not exist!"
+            echo "WARNING: File does not exist!"
+            continue
+        elif [ "$check" = "3" ]; then   
+            echo "WARNING: Integer input only!"
             continue
         fi
 
