@@ -6,7 +6,7 @@ package="apt"
 
 start() {
     echo "----------------------------------------------------------------------"
-    echo "Welcome to BashBoard! An interactive file and folder menu!"
+    echo "Welcome to BashBoard! An interactive file, folder and others menu!"
     echo "----------------------------------------------------------------------"
 }
 
@@ -18,7 +18,7 @@ menu() {
     echo "1. Files"
     echo "2. Folders"
     echo "3. WebPages"
-    echo "4. NetWork"
+    echo "4. Network"
     echo "0. Quit"
     echo "----------------------------------------------------------------------"
 }
@@ -40,6 +40,20 @@ files_choices() {
     echo "5. Rename"
     echo "6. Modify permisions"
     echo "7. Verify permisions"
+    echo "0. Back"
+    echo "----------------------------------------------------------------------"
+}
+
+network_choice() {
+    echo ""
+    echo "----------------------------------------------------------------------"
+    echo "Choose an option from below! - NETWORK"
+    echo "Curent path: $(pwd)"
+    echo "1. Ping"
+    echo "2. Find ip of a domani"
+    echo "3. Find subdomains of a domain"
+    echo "4. Find route to an ip"
+    echo "5. List neighbourhood ips"
     echo "0. Back"
     echo "----------------------------------------------------------------------"
 }
@@ -169,6 +183,32 @@ files() {
     return 0
 }
 
+network() {
+    network_choice
+    local choice
+    read -p "Your choice: " -r choice
+
+    if ! [[ "$choice" =~ ^[0-9]+$ ]]; then
+        return 3
+    fi
+
+    if [ choice -eq 1 ]; then
+        # ping
+    elif [ choice -eq 2 ]; then
+        # find ip of a domain
+    elif [ choice -eq 3 ]; then
+        # find subdomains
+    elif [ choice -eq 4 ]; then 
+        # ip route
+    elif [ choice -eq 5 ]; then
+        #ip neigh
+    elif [ choice -eq 0 ]; then
+        return 0
+    fi
+
+    return 0
+}
+
 # start
 while [ 1 -eq 1 ]; do
     menu
@@ -209,7 +249,13 @@ while [ 1 -eq 1 ]; do
         echo "todo_webpages"
 
     elif [ $choice -eq 4 ]; then
-        echo "todo_network"
+        network
+        check=$?
+
+        if [ "$check" = "3" ]; then
+            echo "WARNING: Integer input only!"
+            continue
+        fi
 
     elif [ $choice -eq 0 ]; then
         quit
