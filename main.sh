@@ -235,19 +235,85 @@ network() {
         # find ip of a domain
         echo ""
         read -p "Enter domain: " target
-        host "$target" | grep "has address" | awk '{print $4}'
+        host --version > /dev/null 2>&1
+        local check
+        check=$?
+
+        if [ "$check" != "0" ]; then
+            read -p "Command \"host\" it is not installed. Do you want to install il? [y/n]: " answer
+            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
+                sudo $package install host > /dev/null 2>&1
+            else
+                return 0
+            fi
+        fi
+
+        result=$(host "$target" | grep "has address" | awk '{print $4}')
+
+        echo ""
+        if [ -z "$result" ]; then
+            echo "No ip adresses for that host!" >&2
+            return 1
+        fi
+
+        echo "IPV4 addresses for your domain:"
+        echo "$result"
 
         return 0
 
     elif [ $choice -eq 3 ]; then
         # find subdomains
         echo ""
+        subfinder --version > /dev/null 2>&1
+        local check
+        check=$?
+
+        if [ "$check" != "0" ]; then
+            read -p "Command \"subfinder\" it is not installed. Do you want to install il? [y/n]: " answer
+            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
+                sudo $package install subfinder > /dev/null 2>&1
+            else
+                return 0
+            fi
+        fi
+
+        read -p "Enter domains: " -r domains
+        local count
+        count=$(wc -w <<< "$domains")
+
+        if [ $count -eq 0 ]; then   
+            echo "WARNING: no domain found!"
+            return 1
+        fi
+
+        domains=$(tr -s ' ' ',' <<< "$domains" | sed 's/^,//; s/,$//')
+        timeout 60 subfinder -d "$domains" 
+        # here i have to fix the timeout problem somehow
+
+        return 0
+
     elif [ $choice -eq 4 ]; then 
-        # ip route
         echo ""
-    elif [$choice -eq 5 ]; then
-        #ip neigh
+        echo "I will show the entire route:"
+        ip route
+
         echo ""
+        echo "I will return in 5 seconds..."
+        sleep 5
+
+        return 0
+    elif [ $choice -eq 5 ]; then
+        echo ""
+        echo "I will show neighbor ip:"
+
+        ip neigh
+
+        echo ""
+        echo "I will return in 5 seconds..."
+        sleep 5
+
+        return 0
+        
     elif [ $choice -eq 0 ]; then
         return 0
     fi
