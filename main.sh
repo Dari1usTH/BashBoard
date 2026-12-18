@@ -192,17 +192,63 @@ network() {
         return 3
     fi
 
-    if [ choice -eq 1 ]; then
+    if [ $choice -eq 1 ]; then
         # ping
-    elif [ choice -eq 2 ]; then
+        ping --version > /dev/null 2>&1
+        local check
+        check=$?
+
+        if [ "$check" != "0" ]; then
+            read -p "Command \"ping\" it is not installed. Do you want to install il? [y/n]: " answer
+            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
+                sudo $package install ping > /dev/null 2>&1
+            else
+                return 0
+            fi
+        fi
+
+        echo ""
+        read -p "Enter ip target: " target
+        if ! [[ "$target" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]]; then
+            return 4
+        fi
+
+        read -p "Enter number of packets to send: " -r packets
+        if ! [[ "$packets" =~ ^[0-9]+$ ]]; then
+            return 3
+        fi
+        
+        read -p "Enter size of packets (1-65507): " -r size
+        if ! [[ "$size" =~ ^[0-9]+$ ]]; then   
+            return 3
+        fi
+
+        echo ""
+        ping "$target" -s "$size" -c "$packets"
+        
+        echo "I will return you in 5 seconds..."
+        sleep 5
+
+        return 0
+
+    elif [ $choice -eq 2 ]; then
         # find ip of a domain
-    elif [ choice -eq 3 ]; then
+        echo ""
+        read -p "Enter domain: " target
+        host "$target" | grep "has address" | awk '{print $4}'
+
+        return 0
+
+    elif [ $choice -eq 3 ]; then
         # find subdomains
-    elif [ choice -eq 4 ]; then 
+        echo ""
+    elif [ $choice -eq 4 ]; then 
         # ip route
-    elif [ choice -eq 5 ]; then
+        echo ""
+    elif [$choice -eq 5 ]; then
         #ip neigh
-    elif [ choice -eq 0 ]; then
+        echo ""
+    elif [ $choice -eq 0 ]; then
         return 0
     fi
 
@@ -254,6 +300,11 @@ while [ 1 -eq 1 ]; do
 
         if [ "$check" = "3" ]; then
             echo "WARNING: Integer input only!"
+            continue
+        fi
+
+        if [ "$check" = "4" ]; then 
+            echo "WARNING: Invalid ip!"
             continue
         fi
 
