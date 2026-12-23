@@ -2,7 +2,8 @@
 
 # HCB
 
-package="apt"
+read -p "Hi! Please enter your package manager (ex: apt,dnf): " package
+package=$(echo "$package" | sed 's/ //g') 
 
 start() {
     echo "----------------------------------------------------------------------"
@@ -19,6 +20,7 @@ menu() {
     echo "2. Folders"
     echo "3. WebPages"
     echo "4. Network"
+    echo "5. Change path"
     echo "0. Quit"
     echo "----------------------------------------------------------------------"
 }
@@ -94,6 +96,19 @@ file_name() {
     echo "$file_path"
 }
 
+ensure() {  
+    local cmd="$1"
+    local pkg="${2:-$1}" 
+    local answer
+
+    command -v "$cmd" > /dev/null 2>&1 && return 0
+
+    read -r -p "Command \"$cmd\" is not installed. Do you want to install it? [y/n]: " answer
+    [[ "$answer" == [yY] ]] || return 1
+
+    sudo "$package" install -y "$pkg" && command -v "$cmd" > /dev/null 2>&1
+}
+
 files() {
     local file_path
     file_path=$(file_name)
@@ -122,38 +137,14 @@ files() {
     if [ $file_choice -eq 0 ]; then
         return 0
     elif [ $file_choice -eq 1 ]; then 
-        # checking if nano it is installed
-        nano --version > /dev/null 2>&1
-        local check=$?
-        if [ "$check" != "0" ]; then
-            echo ""
-            read -p "Command \"nano\" it is not installed. Do you want to install il? [y/n]: " answer
-            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
-                sudo $package install nano > /dev/null 2>&1
-            else
-                return 0
-            fi
-            echo ""
-        fi
+        ensure nano || return 0
 
         nano "$file_path"
 
         return 0
 
     elif [ $file_choice -eq 2 ]; then 
-        # checking if micro it is installed
-        micro --version > /dev/null 2>&1
-        local check=$?
-        if [ "$check" != "0" ]; then
-            echo ""
-            read -p "Command \"micro\" it is not installed. Do you want to install il? [y/n]: " answer
-            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
-                sudo $package install micro > /dev/null 2>&1
-            else
-                return 0
-            fi
-            echo ""
-        fi
+        ensure micro || return 0
 
         micro "$file_path"
 
@@ -164,7 +155,7 @@ files() {
         read -p "Are you shure that you want to delete file: $file_path ? [y/n]: " answer
 
         if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
-            rm -rf $file_path
+            rm $file_path
         fi
 
         return 0
@@ -224,7 +215,7 @@ folders() {
     local folder_path
     folder_path=$(folder_name)
 
-    if [ ! -d  folder_path ]; then 
+    if [ ! -d  "$folder_path" ]; then 
         return 2
     fi
     
@@ -249,7 +240,7 @@ folders() {
         return 0
     elif [ $folder_choice -eq 1 ]; then
         echo ""
-        ls -ld "$folder_choice"
+        ls -ld "$folder_path"
     elif [ $folder_choice -eq 2 ]; then
         echo ""
         read -p "Are you shure you want to delete $folder_path ? (y/n)" -r choice
@@ -276,9 +267,18 @@ folders() {
     elif [ $folder_choice -eq 5 ]; then
         echo ""
         local perm 
-        read 
+        read -p "Enter new permissions (ex: 672) : " -r perm
 
+        if ! [[ "$perm" =~ ^[0-9]+$ ]]; then
+            return 3
+        fi
 
+        chmod "$perm" "$folder_path" > /dev/null 2>&1
+
+        return 0
+    fi
+
+    return 0
 }
 
 webpages() {
@@ -291,18 +291,7 @@ webpages() {
     fi
 
     if [ $choice -eq 1 ]; then
-        curl --version > /dev/null 2>&1 
-        local check 
-        check=$?
-
-        if [ "$check" != "0" ]; then
-            read -p "Command \"curl\" it is not installed. Do you want to install il? [y/n]: " answer
-            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
-                sudo $package install curl > /dev/null 2>&1
-            else
-                return 0
-            fi
-        fi
+        ensure curl || return 0
 
         read -p "Enter web page: " webpage
         curl "$webpage"
@@ -312,8 +301,14 @@ webpages() {
         
         return 0
     elif [ $choice -eq 2 ]; then
-        echo ""
-    else
+        ensure wget || return 0
+
+        read -p "Enter web page:  " webpage
+        wget "$target"
+
+        echo "Done!"
+        return 0
+    elif [ $choice -eq 0 ]; then
         return 0
     fi
 
@@ -330,19 +325,7 @@ network() {
     fi
 
     if [ $choice -eq 1 ]; then
-        # ping
-        ping --version > /dev/null 2>&1
-        local check
-        check=$?
-
-        if [ "$check" != "0" ]; then
-            read -p "Command \"ping\" it is not installed. Do you want to install il? [y/n]: " answer
-            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
-                sudo $package install ping > /dev/null 2>&1
-            else
-                return 0
-            fi
-        fi
+        ensure ping || return 0
 
         echo ""
         read -p "Enter ip target: " target
@@ -372,18 +355,7 @@ network() {
         # find ip of a domain
         echo ""
         read -p "Enter domain: " target
-        host --version > /dev/null 2>&1
-        local check
-        check=$?
-
-        if [ "$check" != "0" ]; then
-            read -p "Command \"host\" it is not installed. Do you want to install il? [y/n]: " answer
-            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
-                sudo $package install host > /dev/null 2>&1
-            else
-                return 0
-            fi
-        fi
+        ensure host || return 0
 
         result=$(host "$target" | grep "has address" | awk '{print $4}')
 
@@ -401,18 +373,7 @@ network() {
     elif [ $choice -eq 3 ]; then
         # find subdomains
         echo ""
-        subfinder --version > /dev/null 2>&1
-        local check
-        check=$?
-
-        if [ "$check" != "0" ]; then
-            read -p "Command \"subfinder\" it is not installed. Do you want to install il? [y/n]: " answer
-            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
-                sudo $package install subfinder > /dev/null 2>&1
-            else
-                return 0
-            fi
-        fi
+        ensure subfinder || return 0
 
         read -p "Enter domains: " -r domains
         local count
@@ -458,6 +419,19 @@ network() {
     return 0
 }
 
+change_dir() {
+    echo ""
+    echo "Curent path: $(pwd)"
+    echo "Files: "
+
+    ls
+
+    read -p "Where de you want to go? (enter path): " path
+    cd "$path"
+
+    return 0
+}
+
 # start
 while [ 1 -eq 1 ]; do
     menu
@@ -473,8 +447,8 @@ while [ 1 -eq 1 ]; do
         continue
     fi
 
-    if [ $choice -gt 4 ]; then
-        echo "You cannot choose an option greater than 4!"
+    if [ $choice -gt 5 ]; then
+        echo "You cannot choose an option greater than 5!"
         continue
     fi
 
@@ -527,6 +501,8 @@ while [ 1 -eq 1 ]; do
             echo "WARNING: Invalid ip!"
             continue
         fi
+    elif [ $choice -eq 5 ]; then
+        change_dir
 
     elif [ $choice -eq 0 ]; then
         quit
@@ -534,4 +510,4 @@ while [ 1 -eq 1 ]; do
     fi
 done
 
-exit 0
+exit 0ss
