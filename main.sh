@@ -44,6 +44,19 @@ files_choices() {
     echo "----------------------------------------------------------------------"
 }
 
+show_folders() {
+    echo "----------------------------------------------------------------------"
+    echo "Choose an option from below! - FOLDERS"
+    echo "Curent path: $(pwd)"
+    echo "1. Info"
+    echo "2. Delete"
+    echo "3. Move"
+    echo "4. Rename"
+    echo "5. Modify permisions"
+    echo "0. Back"
+    echo "----------------------------------------------------------------------"
+}
+
 network_choice() {
     echo ""
     echo "----------------------------------------------------------------------"
@@ -58,6 +71,17 @@ network_choice() {
     echo "----------------------------------------------------------------------"
 }
 
+webpages_choice() {
+    echo ""
+    echo "----------------------------------------------------------------------"
+    echo "Choose an option from below! - WEBPAGES"
+    echo "Curent path: $(pwd)"
+    echo "1. Curl"
+    echo "2. Get web content (wget)"
+    echo "0. Back"
+    echo "----------------------------------------------------------------------"
+}
+
 file_name() {
     echo "" >&2
     echo "----------------------------------------------------------------------" >&2
@@ -66,7 +90,7 @@ file_name() {
     ls -la >&2
     echo "----------------------------------------------------------------------" >&2
 
-    read -p "Enter file (only name if it is in curent folder): " file_path
+    read -p "Enter file (only name if it is in curent path): " file_path
     echo "$file_path"
 }
 
@@ -148,7 +172,7 @@ files() {
     elif [ $file_choice -eq 4 ]; then   
         echo ""
         local move_path
-        read -p "Enter path you want to move the file: " move_path
+        read -p "Enter the path you want to move the file: " move_path
         mv "$file_path" "$move_path" > /dev/null 2>&1
 
         return 0
@@ -179,6 +203,119 @@ files() {
 
         return 0
     fi 
+
+    return 0
+}
+
+folder_name() {
+    echo "" >&2
+    echo "----------------------------------------------------------------------" >&2
+    echo "Curent path: $(pwd)" >&2
+    echo "Files in curent path:" >&2
+    ls -la >&2
+
+    echo "----------------------------------------------------------------------" >&2
+
+    read -p "Enter folder (only name if it is in curent path): " folder_path
+    echo "$folder_path"
+}
+
+folders() {
+    local folder_path
+    folder_path=$(folder_name)
+
+    if [ ! -d  folder_path ]; then 
+        return 2
+    fi
+    
+    show_folders
+    read -p "Your choice: " -r folder_choice
+
+    if ! [[ "$folder_choice" =~ ^[0-9]+$ ]]; then
+        return 3
+    fi
+    
+    if [ $folder_choice -lt 0 ]; then
+        echo "You cannot choose an option less than 0!"
+        return 1
+    fi
+
+    if [ $folder_choice -gt 5 ]; then
+        echo "You cannot choose an option greater than 5!"
+        return 1
+    fi
+
+    if [ $folder_choice -eq 0 ]; then
+        return 0
+    elif [ $folder_choice -eq 1 ]; then
+        echo ""
+        ls -ld "$folder_choice"
+    elif [ $folder_choice -eq 2 ]; then
+        echo ""
+        read -p "Are you shure you want to delete $folder_path ? (y/n)" -r choice
+        if [ "$choice" = "y" ]; then
+            rm -rf "$folder_path"
+            echo "Folder removed succesfully!"
+        else
+            echo "You choose not to remove the folder!"
+            return 0
+        fi
+    elif [ $folder_choice -eq 3 ]; then
+        echo ""
+        read -p "Enter the path you want to move the folder: " move_path
+        mv "$folder_path" "$move_path" > /dev/null 2>&1
+
+        return 0
+    elif [ $folder_choice -eq 4 ]; then
+        echo ""
+        local name
+        read -p "Enter the name: " name
+        mv "$folder_path" "$name" > /dev/null 2>&1
+
+        return 0;
+    elif [ $folder_choice -eq 5 ]; then
+        echo ""
+        local perm 
+        read 
+
+
+}
+
+webpages() {
+    webpages_choice
+    local choice
+    read -p "Your choice: " -r choice
+
+    if ! [[ "$choice" =~ ^[0-9]+$ ]]; then
+        return 3
+    fi
+
+    if [ $choice -eq 1 ]; then
+        curl --version > /dev/null 2>&1 
+        local check 
+        check=$?
+
+        if [ "$check" != "0" ]; then
+            read -p "Command \"curl\" it is not installed. Do you want to install il? [y/n]: " answer
+            if [[ "$answer" = "y" ]] || [[ "$answer" = "Y" ]]; then
+                sudo $package install curl > /dev/null 2>&1
+            else
+                return 0
+            fi
+        fi
+
+        read -p "Enter web page: " webpage
+        curl "$webpage"
+
+        echo "I will go back in 5 seconds..."
+        sleep 5
+        
+        return 0
+    elif [ $choice -eq 2 ]; then
+        echo ""
+    else
+        return 0
+    fi
 
     return 0
 }
@@ -355,11 +492,28 @@ while [ 1 -eq 1 ]; do
         fi
 
     elif [ $choice -eq 2 ]; then
-        echo "todo_folders"
+        folders
+
+        check=$?
+        if [ "$check" = "2" ]; then
+            echo "WARNING: Folder does not exist!"
+            continue
+        fi
+
+        if [ "$check" = "3" ]; then
+            echo "WARNING: Integer input only!"
+            continue
+        fi
 
     elif [ $choice -eq 3 ]; then 
-        echo "todo_webpages"
+        webpages
+        check=$?
 
+        if [ "$check" = "3" ]; then
+            echo "WARNING: Integer input only!"
+            continue
+        fi
+        
     elif [ $choice -eq 4 ]; then
         network
         check=$?
